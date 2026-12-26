@@ -1,88 +1,74 @@
 # Personal Finance Tracker
 
-A lightweight, offline-first **command-line application** for recording income and
-expenses, setting monthly budgets and generating financial reports. All data stays
-in a local SQLite database on your own computer. No internet connection, account or
-bank integration is needed.
+A Python command-line application for tracking personal income, expenses, monthly budgets, and financial reports. It stores data locally in SQLite and works offline.
 
-Built with **Python 3.11+** and the standard library only. Money is handled with
-`Decimal` and stored as **integer paise**, never floating point.
+Built for Python 3.11+. The application uses Python's standard library; `pytest` is only needed to run the test suite. Monetary values are handled with `Decimal` and stored as integer paise to avoid floating-point rounding errors.
 
 ## Features
 
-- Add, list, update and delete **income** and **expense** transactions
-- Predefined categories, checked for compatibility with the transaction type
-  (for example, *Food* is rejected as an income category)
-- **Financial summary**: total income, total expenses, net cash flow, transaction count,
-  highest expense and average expense, for all time, a year or a single month
-- **Monthly budgets**: one overall budget plus one per expense category, with spent,
-  remaining, utilization percentage and exceeded/warning status
-- **Filters** by type, category, date range, month, year and description text
-  (filters can be combined)
-- **Reports**: monthly summary, category-wise expenses, income vs expenses,
-  top spending categories, budget utilization
-- **CSV export** with filters, custom output path and no silent overwriting
-- Strict validation, friendly error messages, predictable exit codes
-- 300+ automated tests (pytest) using temporary databases
+- Add, view, update, and delete income and expense transactions
+- Predefined transaction categories, validated against transaction type
+- Financial summaries with income, expenses, net cash flow, transaction count, highest expense, and average expense
+- Monthly overall and category budgets, including spending, remaining balance, utilization, and budget status
+- Transaction filters for type, category, date range, month, year, and description
+- Reports for monthly totals, category spending, income versus expenses, top spending categories, and budget utilization
+- CSV export with filters, a custom output path, and overwrite protection
+- Input validation and clear error messages
 
-## Technology stack
+## Requirements
 
-| Purpose            | Technology                         |
-|--------------------|------------------------------------|
-| Language           | Python 3.11 or newer               |
-| Database           | SQLite through the built-in `sqlite3` |
-| CLI                | `argparse`                         |
-| Money              | `decimal.Decimal` + integer paise  |
-| Dates              | `datetime`, `calendar`             |
-| File system / CSV  | `pathlib`, `csv`                   |
-| Tests              | `pytest`                           |
+- Python 3.11 or newer
+- `pytest` to run the tests
 
 ## Installation
 
-Requirements: Python 3.11+ (check with `python --version`).
+Clone or download the repository, then open a terminal in the project directory.
 
-**Windows (PowerShell)**
+### Windows (PowerShell)
 
 ```powershell
-cd personal-finance-tracker
 python -m venv .venv
 .venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 python main.py init
 ```
 
-If PowerShell blocks the activation script, run
-`Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned` first.
+If PowerShell blocks virtual-environment activation, run:
 
-**Linux / macOS**
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned
+```
+
+Then activate the environment again.
+
+### Linux and macOS
 
 ```bash
-cd personal-finance-tracker
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
 python main.py init
 ```
 
-`requirements.txt` only contains `pytest` (needed for the tests). The application
-itself has no third-party dependencies.
+The application itself has no third-party runtime dependencies. `requirements.txt` installs `pytest` for testing.
 
-## Database setup and location
+## Database
 
-The database is created automatically on first use (or explicitly with
-`python main.py init`). Running any command again is always safe: existing records
-are never deleted.
+The SQLite database is created automatically the first time the application runs. You can also create it explicitly:
 
-Default location (per user):
+```bash
+python main.py init
+```
 
-| System  | Path |
-|---------|------|
+The default database location is:
+
+| Operating system | Default location |
+|---|---|
 | Windows | `%APPDATA%\personal-finance-tracker\finance.db` |
-| macOS   | `~/Library/Application Support/personal-finance-tracker/finance.db` |
-| Linux   | `~/.local/share/personal-finance-tracker/finance.db` (or `$XDG_DATA_HOME/...`) |
+| macOS | `~/Library/Application Support/personal-finance-tracker/finance.db` |
+| Linux | `~/.local/share/personal-finance-tracker/finance.db` (or `$XDG_DATA_HOME/...`) |
 
-Choose another location with `--db PATH` (placed before the command) or the
-`PFT_DB_PATH` environment variable:
+To use a different database, pass `--db PATH` before the command or set the `PFT_DB_PATH` environment variable:
 
 ```bash
 python main.py --db ./my-finances.db summary
@@ -90,163 +76,126 @@ python main.py --db ./my-finances.db summary
 
 ## Usage
 
+Examples:
+
 ```bash
+# Add transactions
 python main.py add --type expense --amount 250 --category food --description "Lunch"
 python main.py add --type income --amount 15000 --category allowance
+
+# View and manage transactions
 python main.py list --type expense
 python main.py update --id 1 --amount 300
 python main.py delete --id 1
+
+# View a summary
 python main.py summary --month 12 --year 2026
+
+# Set and view budgets
 python main.py budget set --category food --amount 3000 --month 12 --year 2026
 python main.py budget set --overall --amount 20000 --month 12 --year 2026
 python main.py budget show --month 12 --year 2026
+
+# Generate a report and export transactions
 python main.py report --month 12 --year 2026
 python main.py export --output exports/transactions.csv
 ```
 
-Use `python main.py --help` or `python main.py <command> --help` for full details.
+Use `python main.py --help` or `python main.py COMMAND --help` to see the available options.
 
 ### Command reference
 
-| Command | Purpose | Main options |
-|---------|---------|--------------|
-| `init` | Create the database if needed | |
-| `add` | Add a transaction | `--type` `--amount` `--category` `[--description]` `[--date YYYY-MM-DD]` |
-| `list` | List transactions (newest first) | `--type` `--category` `--from` `--to` `--month` `--year` `--search` |
-| `update` | Change a transaction | `--id` plus any of `--amount` `--type` `--category` `--description` `--date` |
-| `delete` | Delete a transaction (asks to confirm) | `--id` `[--yes]` |
-| `summary` | Totals and metrics | `[--month]` `[--year]` |
-| `budget set` | Create or update a budget | `--category NAME` or `--overall`, `--amount`, `[--month]` `[--year]` |
-| `budget show` | Budgets with spending and status | `[--month]` `[--year]` |
-| `report` | Monthly report | `[--month]` `[--year]` `[--section]` `[--top N]` |
-| `export` | Export to CSV | `[--output PATH]` `[--overwrite]` plus the `list` filters |
+| Command | Purpose |
+|---|---|
+| `init` | Create the database if it does not exist |
+| `add` | Add an income or expense transaction |
+| `list` | List transactions, with optional filters |
+| `update` | Update an existing transaction |
+| `delete` | Delete a transaction (confirmation required unless `--yes` is used) |
+| `summary` | Display financial totals and metrics |
+| `budget set` | Create or update an overall or category budget |
+| `budget show` | Display budgets and their current status |
+| `report` | Generate a monthly financial report |
+| `export` | Export transactions to CSV |
 
-### Behaviour worth knowing
+### Input and calculation rules
 
-- **Amounts** are in rupees: `150.50` is stored as `15050` paise. More than two
-  decimal places, zero, negative values, commas and symbols are rejected (never
-  silently rounded).
-- **Dates** must be `YYYY-MM-DD`. If `--date` is omitted on `add`, today's date is used.
-- **Month/year defaults**: `budget` and `report` use the current month and year when
-  omitted. `summary` with no options covers all time; `--year` alone gives a whole
-  year; `--month` alone uses the current year. `list` and `export` accept the same
-  month/year filters, which cannot be combined with `--from/--to`.
-- **Budget status**: `OK` below 80% used, `WARNING` from 80% up to and including
-  100%, `EXCEEDED` only when spending is strictly above the budget. Overall and
-  category budgets are calculated independently; income is never counted. The
-  "Used" percentage is truncated (not rounded) to two decimals, so `80.00%` and
-  `100.00%` only appear when that level has really been reached.
-- **Overall budget** is stored under the reserved name `Overall` and can only be set
-  with `--overall`/`--category overall`; it is not a valid transaction category.
-- **Exit codes**: `0` success, `1` invalid input or not found, `2` usage error,
-  `3` database problem, `4` export problem.
-- **CSV files** contain `Transaction ID, Date, Type, Category, Description, Amount`
-  with amounts like `150.50`. Existing files are never overwritten unless you pass
-  `--overwrite`. Descriptions that start with `= + - @` get a leading apostrophe so
-  spreadsheets do not run them as formulas.
-
-### Example output
-
-```text
-$ python main.py summary --month 12 --year 2026
-Financial Summary - December 2026
-=================================
-Total income     : ₹35,000.00
-Total expenses   : ₹4,800.74
-Net cash flow    : ₹30,199.26
-Transactions     : 6
-Highest expense  : ₹2,800.00 (Food on 2026-12-08)
-Average expense  : ₹1,200.19
-
-Note: net cash flow is income minus expenses for this period only. It is not
-your bank balance.
-```
-
-```text
-$ python main.py budget show --month 12 --year 2026
-Budgets - December 2026
-=======================
-Category          Budget      Spent  Remaining    Used  Status
--------------  ---------  ---------  ---------  ------  -------
-Overall        ₹5,000.00  ₹4,800.74    ₹199.26  96.01%  WARNING
-Entertainment    ₹500.00    ₹499.99      ₹0.01  99.99%  WARNING
-Food           ₹3,500.00  ₹3,100.00    ₹400.00  88.57%  WARNING
-
-No budgets have been exceeded.
-```
-
-### Screenshots / demo
-
-> _Add your own terminal screenshots or a short recording here, for example
-> `docs/demo.png`, after running the commands above on your machine._
+- **Amounts:** Enter amounts in rupees. For example, `150.50` is stored as `15050` paise. Zero, negative values, commas, currency symbols, and amounts with more than two decimal places are rejected.
+- **Dates:** Use `YYYY-MM-DD`. If `--date` is omitted when adding a transaction, today's date is used.
+- **Reporting periods:** `budget` and `report` default to the current month and year. `summary` without date options covers all time; `--year` selects a full year, and `--month` without `--year` uses the current year.
+- **Filters:** `list` and `export` support month and year filters, or a `--from`/`--to` date range. These filter styles cannot be combined.
+- **Budget status:** `OK` means less than 80% of the budget has been used; `WARNING` means 80% through 100%; `EXCEEDED` means spending is greater than the budget. Overall and category budgets are calculated separately, using expenses only.
+- **Overall budget:** The reserved category name `Overall` is used for the overall budget. Set it with `--overall` or `--category overall`; it is not a transaction category.
+- **Exit codes:** `0` for success, `1` for invalid input or a missing record, `2` for command usage errors, `3` for database errors, and `4` for export errors.
+- **CSV export:** Amounts are written in rupees. Existing files are not overwritten unless `--overwrite` is specified. Descriptions beginning with `=`, `+`, `-`, or `@` are prefixed with an apostrophe to reduce the risk of spreadsheet formula execution.
 
 ## Project structure
 
 ```text
 personal-finance-tracker/
-├── main.py                  # Entry point: parse, run, report errors, exit code
-├── config.py                # Constants: categories, limits, exit codes, DB path
-├── database.py              # SQLite connections, schema, commit/rollback
-├── exceptions.py            # Application-specific exceptions
+├── main.py
+├── config.py
+├── database.py
+├── exceptions.py
 ├── cli/
-│   ├── parser.py            # argparse definitions
-│   ├── commands.py          # Command handlers
-│   └── formatting.py        # Terminal tables and messages
 ├── models/
-│   ├── transaction.py       # Transaction, TransactionFilter
-│   ├── budget.py            # Budget, BudgetStatus
-│   └── summary.py           # Summary and report result objects
 ├── repositories/
-│   ├── transaction_repository.py   # All SQL for transactions
-│   └── budget_repository.py        # All SQL for budgets
 ├── services/
-│   ├── transaction_service.py      # Transaction business rules
-│   ├── budget_service.py           # Budget rules and calculations
-│   ├── report_service.py           # Summary and reports
-│   └── export_service.py           # CSV export
 ├── utils/
-│   ├── currency.py          # Rupee/paise conversion and formatting
-│   ├── validators.py        # Input validation
-│   └── dates.py             # Month boundaries and reporting periods
-├── tests/                   # pytest suite
-├── exports/                 # Default folder for CSV exports (contents ignored by Git)
+├── tests/
+├── exports/
 ├── pytest.ini
 ├── requirements.txt
 └── .gitignore
 ```
 
-Layers: **CLI** (`main.py`, `cli/`) → **services** (business rules) → **repositories**
-(SQL) → **database**. Models and utilities are shared by all layers. Each layer
-only calls the layer directly below it.
+The code is organized into layers:
 
-## Testing
+- `cli/` handles command-line input and output.
+- `services/` contains application rules and calculations.
+- `repositories/` handles database queries.
+- `models/` defines the main data structures.
+- `utils/` contains shared helpers.
+- `tests/` contains the automated test suite.
+
+## Run the tests
+
+Activate your virtual environment, then run:
 
 ```bash
-python -m pytest              # run everything
-python -m pytest -v           # list each test
-python -m pytest tests/test_budgets.py   # one file
+python -m pytest
 ```
 
-Tests use temporary SQLite files and never touch your real database. They cover
-transactions, validation, currency conversion, summaries, budgets (including exactly
-80% and exactly 100% utilization), filtering, persistence, constraints, rollback,
-CSV export and the command-line interface.
+For more detailed output:
+
+```bash
+python -m pytest -v
+```
+
+To run one test file:
+
+```bash
+python -m pytest tests/test_budgets.py
+```
+
+The tests use temporary SQLite databases so they do not modify your personal finance database.
 
 ## Limitations
 
-- Single user, single local database, no authentication
-- INR only; no currency conversion
-- Predefined categories only (no custom categories yet)
-- Budgets can be created and updated but not deleted from the CLI
-- Descriptions with wide (CJK) characters may misalign terminal tables
-- No import, backup/restore, recurring transactions or graphical interface
-- Exported CSV files are plain text and contain sensitive financial data
+- Designed for one user and one local database; there is no authentication.
+- Supports INR only; currency conversion is not available.
+- Uses predefined categories; custom categories are not currently supported.
+- Budgets can be created and updated, but not deleted through the CLI.
+- Wide characters (such as some CJK characters) may affect terminal table alignment.
+- Import, backup and restore, recurring transactions, and a graphical interface are not included.
+- CSV exports are plain-text files and may contain sensitive financial information.
 
 ## Privacy
 
-Nothing is ever sent over the network. Keep your database file and CSV exports
-private, and do not commit them to Git (the included `.gitignore` already excludes them).
+The application stores financial records in a local SQLite database and does not send them to a remote service. Keep the database and exported CSV files private. The included `.gitignore` is configured to exclude local database and export data; check `git status` before committing.
 
 ## License
 
-Add the license of your choice (for example MIT) before publishing.
+This project is licensed under the [MIT License](LICENSE).
+
+Copyright (c) 2026 Yash Gupta.
